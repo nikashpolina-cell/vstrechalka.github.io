@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vstrechalka — сезонный планер</title>
+  <style>
+    /* ----- СЕЗОННЫЕ ПЕРЕМЕННЫЕ (меняются скриптом) ----- */
+    :root {
+      --bg: #f0f7fb;
+      --card: #ffffffcc;
+      --text: #1a2a3a;
+      --primary: #2a7f6e;
+      --primary-light: #d4f0e8;
+      --shadow: 0 8px 24px rgba(0,20,20,0.12);
+      --radius: 28px;
+      --border: #b0d0c8;
+    }
+    /* лето */
+    .theme-summer { --bg: #fef9e7; --primary: #d4a373; --primary-light: #faedcd; --border: #e9c99e; }
+    /* осень */
+    .theme-autumn { --bg: #f4e9d7; --primary: #b07d4b; --primary-light: #ead2b0; --border: #c9a87c; }
+    /* зима */
+    .theme-winter { --bg: #e3edf5; --primary: #3a6b8f; --primary-light: #c5dbe8; --border: #8fb0c9; }
+    /* весна */
+    .theme-spring { --bg: #eaf7e6; --primary: #6b8f6a; --primary-light: #cde5c9; --border: #9bbf9a; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      transition: background 0.3s, color 0.3s;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .app {
+      max-width: 1200px;
+      width: 100%;
+      background: var(--card);
+      backdrop-filter: blur(4px);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px 28px;
+      border: 1px solid var(--border);
+      transition: 0.3s;
+    }
+    h1, h2, h3 { font-weight: 500; letter-spacing: -0.3px; }
+    h1 { font-size: 2.8rem; background: linear-gradient(135deg, var(--primary), #7fa3b0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; margin-bottom: 8px; }
+    .flex { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .card { background: var(--primary-light); padding: 18px 22px; border-radius: 24px; border: 1px solid var(--border); }
+    .btn {
+      background: var(--primary); color: white; border: none; padding: 10px 22px; border-radius: 60px;
+      font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 0.95rem;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+    }
+    .btn:hover { opacity: 0.8; transform: scale(0.97); }
+    .btn-outline { background: transparent; color: var(--primary); border: 2px solid var(--primary); }
+    input, select, textarea {
+      background: white; border: 1px solid var(--border); border-radius: 40px; padding: 10px 18px;
+      font-size: 0.95rem; width: 100%; outline: none; transition: 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .hidden { display: none !important; }
+    .mt-2 { margin-top: 16px; }
+    .mb-2 { margin-bottom: 16px; }
+    .chip {
+      background: white; border-radius: 40px; padding: 4px 14px; display: inline-block;
+      border: 1px solid var(--border); margin: 4px 4px 0 0;
+    }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; }
+    .cal-day {
+      background: white; border-radius: 20px; padding: 8px 4px; text-align: center;
+      border: 1px solid var(--border); cursor: pointer; transition: 0.1s;
+    }
+    .cal-day:hover { background: var(--primary-light); }
+    .cal-day.has-event { background: var(--primary); color: white; font-weight: 600; }
+    .cal-day.today { border: 3px solid var(--primary); }
+    .badge { background: var(--primary); color: white; border-radius: 30px; padding: 2px 14px; font-size: 0.8rem; }
+    .online-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #4caf50; margin-right: 6px; }
+    .event-item { border-left: 4px solid var(--primary); padding-left: 14px; margin: 12px 0; }
+    .chat-box { height: 140px; overflow-y: auto; background: white; border-radius: 24px; padding: 12px; border: 1px solid var(--border); }
+    .msg { padding: 6px 12px; border-radius: 40px; background: #eef3f0; margin: 6px 0; max-width: 80%; }
+    .msg.me { background: var(--primary); color: white; margin-left: auto; }
+    @media (max-width: 700px) { .grid-2 { grid-template-columns: 1fr; } .app { padding: 16px; } }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ЗАГОЛОВОК + ВХОД -->
+  <div id="loginPage">
+    <div class="flex" style="justify-content: space-between;">
+      <h1>vstrechalka</h1>
+      <span id="seasonLabel" class="chip" style="background:var(--primary);color:white;">🌿 сезон</span>
+    </div>
+    <div class="grid-2 mt-2">
+      <div class="card">
+        <h3>👤 Организатор</h3>
+        <input type="password" id="orgPass" placeholder="пароль организатора" value="fcgbhfyn">
+        <button class="btn mt-2" onclick="loginAs('org')">Войти</button>
+      </div>
+      <div class="card">
+        <h3>👥 Друзья</h3>
+        <input type="password" id="friendPass" placeholder="общий пароль" value="202007017">
+        <button class="btn mt-2" onclick="loginAs('friend')">Войти</button>
+        <div id="friendNameInput" class="hidden mt-2">
+          <input type="text" id="newFriendName" placeholder="придумайте имя">
+          <input type="password" id="newFriendPw" placeholder="придумайте пароль">
+          <button class="btn mt-2" onclick="registerFriend()">Зарегистрироваться</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОСНОВНОЙ ИНТЕРФЕЙС (после входа) -->
+  <div id="mainApp" class="hidden">
+    <div class="flex" style="justify-content: space-between;">
+      <h1 style="font-size:2rem;">vstrechalka</h1>
+      <div><span id="userDisplay" class="chip"></span> <button class="btn-outline btn" onclick="logout()">выйти</button></div>
+    </div>
+    <div class="grid-2 mt-2">
+      <!-- ЛЕВАЯ КОЛОНКА: КАЛЕНДАРЬ + СОБЫТИЯ -->
+      <div>
+        <div class="card">
+          <div class="flex" style="justify-content:space-between;">
+            <span id="monthYear"></span>
+            <div><button class="btn-outline btn" onclick="prevMonth()">◀</button><button class="btn-outline btn" onclick="nextMonth()">▶</button></div>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+        <div class="card mt-2" id="eventDetailPanel">
+          <h3>📅 Мероприятия</h3>
+          <div id="eventList"><i>выберите день</i></div>
+          <div id="eventCreator" class="hidden mt-2">
+            <input type="text" id="eventTitle" placeholder="Название">
+            <input type="time" id="eventTime">
+            <input type="text" id="eventPlace" placeholder="Место">
+            <input type="text" id="eventBring" placeholder="Что взять">
+            <button class="btn mt-2" onclick="saveEvent()">➕ Создать</button>
+          </div>
+        </div>
+        <!-- Статистика посещений (для организатора) -->
+        <div id="orgStats" class="card mt-2 hidden">
+          <h4>📊 Кто придет?</h4>
+          <div id="attendList">—</div>
+          <div id="viewList">просмотры: —</div>
+        </div>
+      </div>
+
+      <!-- ПРАВАЯ КОЛОНКА: ЧАТ + КАЛЕНДАРЬ ЗАНЯТОСТИ + ПРЕДЛОЖЕНИЯ -->
+      <div>
+        <div class="card">
+          <h3>💬 Онлайн-чат</h3>
+          <div id="onlineUsers">👥 в сети: </div>
+          <div class="chat-box" id="chatMessages"></div>
+          <div class="flex mt-2"><input id="chatInput" placeholder="сообщение..." style="flex:1"><button class="btn" onclick="sendChat()">➤</button></div>
+        </div>
+        <div class="card mt-2">
+          <h3>📆 Мой календарь занятости</h3>
+          <div id="busyCalendar" class="calendar-grid" style="grid-template-columns:repeat(7,1fr);"></div>
+          <div class="flex mt-2"><input type="date" id="busyDate"><button class="btn" onclick="toggleBusy()">Отметить занято</button></div>
+          <button class="btn-outline btn mt-2" onclick="suggestMeeting()">💡 Предложить встречу (свободные)</button>
+          <div id="suggestionResult" class="mt-2"></div>
+        </div>
+        <div class="card mt-2" id="friendViewPanel">
+          <h3>👀 Решение о встрече</h3>
+          <div id="decisionArea"><i>выберите событие</i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  // ========== Сезонная тема ==========
+  function setSeasonalTheme() {
+    const m = new Date().getMonth();
+    const root = document.documentElement;
+    root.className = '';
+    if (m >= 6 && m <= 7) root.classList.add('theme-summer');
+    else if (m >= 8 && m <= 10) root.classList.add('theme-autumn');
+    else if (m >= 11 || m <= 1) root.classList.add('theme-winter');
+    else root.classList.add('theme-spring');
+    const seasonNames = ['зима','зима','весна','весна','весна','лето','лето','лето','осень','осень','осень','зима'];
+    document.getElementById('seasonLabel').textContent = '🍂 '+seasonNames[m]+' '+['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'][m];
+  }
+  setSeasonalTheme();
+
+  // ========== Данные (имитация БД) ==========
+  let state = {
+    currentUser: null,         // 'org' или имя друга
+    isOrg: false,
+    events: [],               // {date, title, time, place, bring, views:[], attendees:[]}
+    busy: {},                // { 'friendName': ['2026-06-26', ...] }
+    friends: [],             // [{name, password}]
+    chat: [],                // [{user, text, time}]
+    online: new Set(),
+    selectedDate: null,
+    currentMonth: new Date().getMonth(),
+    currentYear: new Date().getFullYear(),
+    friendName: null,
+  };
+  // предзаполним организатора
+  const orgPassword = 'fcgbhfyn';
+  const friendCommonPassword = '202007017';
+
+  // ========== Вспомогательные ==========
+  function formatDate(d) { const dt=new Date(d); return dt.toISOString().split('T')[0]; }
+  function todayStr() { return formatDate(new Date()); }
+
+  function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const { currentYear, currentMonth } = state;
+    const first = new Date(currentYear, currentMonth, 1).getDay();
+    const daysInMonth = new Date(currentYear, currentMonth+1, 0).getDate();
+    const today = todayStr();
+    let html = '';
+    const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    document.getElementById('monthYear').textContent = monthNames[currentMonth]+' '+currentYear;
+    const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    for (let d of days) html += `<div class="chip" style="background:var(--primary-light);">${d}</div>`;
+    let offset = (first+6)%7; // понедельник первый
+    for (let i=0; i<offset; i++) html += `<div></div>`;
+    for (let day=1; day<=daysInMonth; day++) {
+      const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const hasEvent = state.events.some(e => e.date === dateStr);
+      const isToday = dateStr === today;
+      html += `<div class="cal-day ${hasEvent?'has-event':''} ${isToday?'today':''}" onclick="selectDate('${dateStr}')">${day}</div>`;
+    }
+    grid.innerHTML = html;
+    // показать события для выбранной даты
+    if (state.selectedDate) showEventsForDate(state.selectedDate);
+  }
+
+  function selectDate(dateStr) {
+    state.selectedDate = dateStr;
+    showEventsForDate(dateStr);
+    renderCalendar(); // обновим выделение
+  }
+
+  function showEventsForDate(dateStr) {
+    const list = document.getElementById('eventList');
+    const events = state.events.filter(e => e.date === dateStr);
+    if (events.length===0) { list.innerHTML = '<i>нет мероприятий</i>'; document.getElementById('eventCreator').classList.add('hidden'); return; }
+    let html = '';
+    events.forEach((e,i) => {
+      const idx = state.events.indexOf(e);
+      html += `<div class="event-item"><strong>${e.title||'Мероприятие'}</strong> ${e.time||''} • ${e.place||''}<br><small>взять: ${e.bring||'—'}</small>`;
+      if (state.isOrg) {
+        html += `<br><button class="btn-outline btn" onclick="toggleAttend(${idx})">✅/❌</button>`;
+      }
+      if (!state.isOrg) {
+        const user = state.currentUser;
+        const already = e.attendees && e.attendees.includes(user);
+        html += `<br><button class="btn-outline btn" onclick="setDecision(${idx}, true)">✅ пойду</button> <button class="btn-outline btn" onclick="setDecision(${idx}, false)">❌ не пойду</button>`;
+        if (already) html += `<span class="chip">вы уже отметились</span>`;
+      }
+      html += `</div>`;
+    });
+    list.innerHTML = html;
+    // если организатор – показываем статистику
+    if (state.isOrg) {
+      document.getElementById('orgStats').classList.remove('hidden');
+      let attendAll = [];
+      let viewsAll = [];
+      events.forEach(e => { if(e.attendees) attendAll.push(...e.attendees); if(e.views) viewsAll.push(...e.views); });
+      document.getElementById('attendList').innerHTML = attendAll.length ? attendAll.join(', ') : '—';
+      document.getElementById('viewList').innerHTML = 'просмотры: '+ (viewsAll.length ? viewsAll.join(', ') : '—');
+    }
+    // для друга – решение
+    if (!state.isOrg && state.currentUser) {
+      document.getElementById('decisionArea').innerHTML = events.map((e,i)=>{
+        const idx = state.events.indexOf(e);
+        const decided = e.attendees && e.attendees.includes(state.currentUser);
+        return `<div>${e.title||'Событие'} ${decided?'✅ вы идете':'❓ не решено'} <button onclick="setDecision(${idx}, true)">✅</button><button onclick="setDecision(${idx}, false)">❌</button></div>`;
+      }).join('');
+    }
+    // показываем создание для организатора
+    if (state.isOrg) document.getElementById('eventCreator').classList.remove('hidden');
+    else document.getElementById('eventCreator').classList.add('hidden');
+  }
+
+  // ========== Вход ==========
+  function loginAs(role) {
+    if (role==='org') {
+      const pass = document.getElementById('orgPass').value;
+      if (pass === orgPassword) {
+        state.isOrg = true; state.currentUser = 'Организатор';
+        enterApp();
+      } else alert('Неверный пароль организатора');
+    } else {
+      const pass = document.getElementById('friendPass').value;
+      if (pass === friendCommonPassword) {
+        // проверяем зарегистрирован ли уже
+        const nameInput = document.getElementById('friendNameInput');
+        nameInput.classList.remove('hidden');
+        // если уже есть имя в localStorage
+        const saved = localStorage.getItem('vstrechalka_friend');
+        if (saved) {
+          const data = JSON.parse(saved);
+          state.currentUser = data.name;
+          state.isOrg = false;
+          enterApp();
+        } else {
+          // предложим регистрацию
+          nameInput.classList.remove('hidden');
+        }
+      } else alert('Неверный общий пароль');
+    }
+  }
+
+  function registerFriend() {
+    const name = document.getElementById('newFriendName').value.trim();
+    const pw = document.getElementById('newFriendPw').value.trim();
+    if (!name || !pw) return alert('введите имя и пароль');
+    // сохраняем в localStorage и в state
+    localStorage.setItem('vstrechalka_friend', JSON.stringify({name, pw}));
+    state.currentUser = name;
+    state.isOrg = false;
+    // добавим в список друзей
+    if (!state.friends.find(f=>f.name===name)) state.friends.push({name, password:pw});
+    enterApp();
+  }
+
+  function enterApp() {
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('mainApp').classList.remove('hidden');
+    document.getElementById('userDisplay').textContent = state.currentUser + (state.isOrg?' (орг)':'');
+    // подгрузим события из localStorage
+    const saved = localStorage.getItem('vstrechalka_events');
+    if (saved) state.events = JSON.parse(saved);
+    const busySaved = localStorage.getItem('vstrechalka_busy');
+    if (busySaved) state.busy = JSON.parse(busySaved);
+    renderCalendar();
+    renderBusyCalendar();
+    updateOnline();
+    // показать чат
+    renderChat();
+    // если организатор, покажем панель
+    if (state.isOrg) document.getElementById('orgStats').classList.remove('hidden');
+    else document.getElementById('orgStats').classList.add('hidden');
+    // загружаем решения друзей
+    if (!state.isOrg && state.currentUser) {
+      // добавим в онлайн
+      state.online.add(state.currentUser);
+      updateOnline();
+    }
+    // если организатор, добавим его в онлайн
+    if (state.isOrg) state.online.add('Организатор');
+    updateOnline();
+  }
+
+  function logout() {
+    if (state.currentUser) state.online.delete(state.currentUser);
+    state.currentUser = null; state.isOrg = false;
+    document.getElementById('loginPage').classList.remove('hidden');
+    document.getElementById('mainApp').classList.add('hidden');
+    localStorage.removeItem('vstrechalka_friend');
+    updateOnline();
+  }
+
+  // ========== События ==========
+  function saveEvent() {
+    if (!state.isOrg) return alert('только организатор');
+    const date = state.selectedDate;
+    if (!date) return alert('выберите день');
+    const title = document.getElementById('eventTitle').value || 'Встреча';
+    const time = document.getElementById('eventTime').value;
+    const place = document.getElementById('eventPlace').value;
+    const bring = document.getElementById('eventBring').value;
+    state.events.push({date, title, time, place, bring, views:[], attendees:[]});
+    localStorage.setItem('vstrechalka_events', JSON.stringify(state.events));
+    renderCalendar();
+    document.getElementById('eventTitle').value=''; document.getElementById('eventTime').value=''; 
+    document.getElementById('eventPlace').value=''; document.getElementById('eventBring').value='';
+    // добавим просмотр
+    const ev = state.events[state.events.length-1];
+    if (!ev.views) ev.views = [];
+    if (state.currentUser && !ev.views.includes(state.currentUser)) ev.views.push(state.currentUser);
+    localStorage.setItem('vstrechalka_events', JSON.stringify(state.events));
+    showEventsForDate(date);
+  }
+
+  function toggleAttend(idx) {
+    // для организатора – переключить участника (имитация)
+    alert('Организатор может отметить участника вручную (демо)');
+  }
+
+  function setDecision(idx, decision) {
+    if (!state.currentUser || state.isOrg) return;
+    const ev = state.events[idx];
+    if (!ev.attendees) ev.attendees = [];
+    if (decision) {
+      if (!ev.attendees.includes(state.currentUser)) ev.attendees.push(state.currentUser);
+    } else {
+      const i = ev.attendees.indexOf(state.currentUser);
+      if (i>-1) ev.attendees.splice(i,1);
+    }
+    localStorage.setItem('vstrechalka_events', JSON.stringify(state.events));
+    showEventsForDate(ev.date);
+  }
+
+  // ========== Календарь занятости ==========
+  function renderBusyCalendar() {
+    const grid = document.getElementById('busyCalendar');
+    const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    let html = '';
+    for (let d of days) html += `<div class="chip" style="background:var(--primary-light);">${d}</div>`;
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const first = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    let offset = (first+6)%7;
+    for (let i=0; i<offset; i++) html += `<div></div>`;
+    for (let day=1; day<=daysInMonth; day++) {
+      const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const user = state.currentUser;
+      const busyDates = state.busy[user] || [];
+      const isBusy = busyDates.includes(dateStr);
+      html += `<div class="cal-day" style="${isBusy?'background:#e0b0b0;':''}">${day}</div>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function toggleBusy() {
+    const date = document.getElementById('busyDate').value;
+    if (!date) return alert('выберите дату');
+    const user = state.currentUser;
+    if (!user) return;
+    if (!state.busy[user]) state.busy[user] = [];
+    const idx = state.busy[user].indexOf(date);
+    if (idx>-1) state.busy[user].splice(idx,1);
+    else state.busy[user].push(date);
+    localStorage.setItem('vstrechalka_busy', JSON.stringify(state.busy));
+    renderBusyCalendar();
+  }
+
+  function suggestMeeting() {
+    const users = Object.keys(state.busy);
+    if (users.length<2) return document.getElementById('suggestionResult').innerHTML = 'нужно минимум 2 человека с календарями';
+    // ищем свободный день, когда у всех (кроме организатора) совпадает
+    const allDates = {};
+    users.forEach(u => {
+      if (u === state.currentUser) return;
+      (state.busy[u]||[]).forEach(d => { if (!allDates[d]) allDates[d]=0; allDates[d]++; });
+    });
+    const free = Object.keys(allDates).filter(d => allDates[d] === users.length-1);
+    if (free.length) document.getElementById('suggestionResult').innerHTML = '📅 Свободный день для встречи: '+free[0];
+    else document.getElementById('suggestionResult').innerHTML = '❌ нет совпадений свободных дней';
+  }
+
+  // ========== Чат ==========
+  function sendChat() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text || !state.currentUser) return;
+    state.chat.push({user: state.currentUser, text, time: new Date().toLocaleTimeString()});
+    input.value = '';
+    renderChat();
+  }
+
+  function renderChat() {
+    const box = document.getElementById('chatMessages');
+    box.innerHTML = state.chat.map(m => `<div class="msg ${m.user===state.currentUser?'me':''}"><b>${m.user}</b> ${m.text} <span style="font-size:0.7rem;opacity:0.6;">${m.time}</span></div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function updateOnline() {
+    const users = Array.from(state.online);
+    document.getElementById('onlineUsers').textContent = '👥 в сети: '+ (users.length?users.join(', '):'никого');
+  }
+
+  // ========== Пагинация календаря ==========
+  function prevMonth() { state.currentMonth--; if (state.currentMonth<0) { state.currentMonth=11; state.currentYear--; } renderCalendar(); }
+  function nextMonth() { state.currentMonth++; if (state.currentMonth>11) { state.currentMonth=0; state.currentYear++; } renderCalendar(); }
+
+  // инициализация онлайн
+  setInterval(()=>{
+    if (state.currentUser) state.online.add(state.currentUser);
+    updateOnline();
+  }, 5000);
+
+  // при загрузке страницы
+  window.onload = function() {
+    // восстанавливаем сессию
+    const saved = localStorage.getItem('vstrechalka_friend');
+    if (saved) {
+      const data = JSON.parse(saved);
+      state.currentUser = data.name;
+      state.isOrg = false;
+      enterApp();
+    }
+  };
+</script>
+</body>
+</html>
